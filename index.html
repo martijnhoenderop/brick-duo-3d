@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="nl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BRICK DUO 3D — De Grote LEGO Uitdaging</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='6' y='20' width='52' height='36' rx='8' fill='%23f7c918' stroke='%23b87e00' stroke-width='4'/%3E%3Crect x='14' y='10' width='14' height='12' rx='4' fill='%23f7c918' stroke='%23b87e00' stroke-width='4'/%3E%3Crect x='36' y='10' width='14' height='12' rx='4' fill='%23f7c918' stroke='%23b87e00' stroke-width='4'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <canvas id="game-canvas" aria-label="3D LEGO speelveld"></canvas>
+
+    <!-- Always-available top-right utility & Xbox controller status bar -->
+    <header class="topbar" id="topbar">
+      <div class="controller-pills" id="controller-pills" aria-live="polite">
+        <span class="pad-pill p1" id="pad-pill-0">
+          <span class="dot"></span>
+          <span class="label">P1: Toetsenbord (WASD)</span>
+        </span>
+        <span class="pad-pill p2" id="pad-pill-1">
+          <span class="dot"></span>
+          <span class="label">P2: Toetsenbord (Pijltjes)</span>
+        </span>
+        <button type="button" class="mini-btn hidden" id="btn-swap-pads" title="Wissel Controller 1 en 2">
+          ⇄ Wissel
+        </button>
+      </div>
+      <div class="utility-btns">
+        <button type="button" class="mini-btn" id="btn-voyagers" aria-pressed="true" title="LEGO Voyagers belichting & bokeh aan/uit">
+          ✨ Voyagers FX
+        </button>
+        <button type="button" class="mini-btn" id="btn-music" aria-pressed="true" title="Muziek aan/uit">
+          🎵 Muziek
+        </button>
+        <button type="button" class="mini-btn" id="btn-mute" aria-pressed="false" title="Geluid aan/uit">
+          🔊 Geluid
+        </button>
+        <button type="button" class="mini-btn accent" id="btn-controls">
+          🎮 Besturing
+        </button>
+      </div>
+    </header>
+
+    <!-- SCREEN 1: TITLE SCREEN -->
+    <main class="screen-overlay active" id="screen-title">
+      <div class="title-hero">
+        <div class="brick-badge">8 ECHTE LEGO CREATIES • 2 SPELERS • 3D</div>
+        <h1 class="game-logo">
+          <span class="logo-brick c-yellow">B</span>
+          <span class="logo-brick c-red">R</span>
+          <span class="logo-brick c-cyan">I</span>
+          <span class="logo-brick c-blue">C</span>
+          <span class="logo-brick c-magenta">K</span>
+          <span class="logo-space"></span>
+          <span class="logo-brick c-orange">D</span>
+          <span class="logo-brick c-teal">U</span>
+          <span class="logo-brick c-lime">O</span>
+          <span class="logo-3d">3D</span>
+        </h1>
+        <p class="title-subtitle">
+          Speel met z'n tweeën in 5 wilde 3D-uitdagingen met jullie eigen 8 LEGO-helden!
+        </p>
+        <div class="xbox-banner">
+          <span class="xbox-icon">🎮</span>
+          <span>Sluit 1 of 2 <strong>Xbox controllers</strong> aan (USB of Bluetooth) en druk op een knop om direct te koppelen — of speel op toetsenbord!</span>
+        </div>
+        <div class="title-actions">
+          <button type="button" class="lego-btn primary big" id="btn-play-start">
+            <span class="btn-xbox-tag">A</span>
+            Kies Jullie LEGO Helden!
+          </button>
+          <button type="button" class="lego-btn secondary" id="btn-open-controls-title">
+            🎮 Xbox Besturing & Test
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <!-- SCREEN 2: 2-PLAYER CHARACTER SELECT -->
+    <section class="screen-overlay" id="screen-select">
+      <div class="select-layout">
+        <div class="select-header">
+          <button type="button" class="lego-btn small ghost" id="btn-back-title">
+            <span class="btn-xbox-tag dark">B</span> Terug
+          </button>
+          <div class="select-title-wrap">
+            <h2>Kies Jullie LEGO Helden</h2>
+            <p>Beide spelers kiezen tegelijk met Stick/D-Pad &amp; <strong>A</strong> (of klik een kaart)</p>
+          </div>
+          <div class="select-spacer"></div>
+        </div>
+
+        <!-- Live P1 & P2 Selected Info Cards flanking the 3D Spinning Stage -->
+        <div class="duel-stage-info">
+          <div class="player-preview-card p1" id="p1-preview-card">
+            <div class="player-tag p1">SPELER 1 <span class="ready-chip" id="p1-ready-chip">KIES</span></div>
+            <div class="preview-head">
+              <img id="p1-photo" src="photos/schuiver.jpg" alt="Speler 1 LEGO foto" />
+              <div>
+                <h3 id="p1-name">SCHUIVER</h3>
+                <div class="preview-sub" id="p1-sub">De Bulldozer</div>
+              </div>
+            </div>
+            <div class="ability-box">
+              <span class="ability-pill">X: <strong id="p1-ability-name">Mega-Ram</strong></span>
+              <p id="p1-ability-desc"></p>
+            </div>
+            <div class="stats-row" id="p1-stats"></div>
+            <button type="button" class="lego-btn small p1-btn" id="btn-p1-lock">
+              <span class="btn-xbox-tag">A</span> Klaar / Bevestig P1
+            </button>
+          </div>
+
+          <div class="vs-center-prompt">
+            <div class="vs-badge">DUO</div>
+            <button type="button" class="lego-btn primary pulse hidden" id="btn-to-mode">
+              <span class="btn-xbox-tag">A</span> Kies Uitdaging! →
+            </button>
+          </div>
+
+          <div class="player-preview-card p2" id="p2-preview-card">
+            <div class="player-tag p2">SPELER 2 <span class="ready-chip" id="p2-ready-chip">KIES</span></div>
+            <div class="preview-head">
+              <img id="p2-photo" src="photos/xbot.jpg" alt="Speler 2 LEGO foto" />
+              <div>
+                <h3 id="p2-name">X-BOT</h3>
+                <div class="preview-sub" id="p2-sub">De Stunt-Ninja</div>
+              </div>
+            </div>
+            <div class="ability-box">
+              <span class="ability-pill">X: <strong id="p2-ability-name">Stunt-Sprong</strong></span>
+              <p id="p2-ability-desc"></p>
+            </div>
+            <div class="stats-row" id="p2-stats"></div>
+            <button type="button" class="lego-btn small p2-btn" id="btn-p2-lock">
+              <span class="btn-xbox-tag">A</span> Klaar / Bevestig P2
+            </button>
+          </div>
+        </div>
+
+        <!-- 8 LEGO Character Roster Grid -->
+        <div class="roster-grid" id="roster-grid" role="list" aria-label="8 LEGO karakters"></div>
+      </div>
+    </section>
+
+    <!-- SCREEN 3: MODE & CHALLENGE PICKER -->
+    <section class="screen-overlay" id="screen-mode">
+      <div class="mode-panel">
+        <div class="mode-header">
+          <button type="button" class="lego-btn small ghost" id="btn-back-select">
+            <span class="btn-xbox-tag dark">B</span> Andere Helden
+          </button>
+          <h2>Kies Jullie Avontuur!</h2>
+          <div class="selected-duo-mini" id="selected-duo-mini"></div>
+        </div>
+
+        <button type="button" class="tournament-card selected" id="btn-start-tournament" data-mode-idx="0">
+          <div class="tourn-icon">🏆</div>
+          <div class="tourn-text">
+            <div class="tourn-badge">AANRADER • 5 RONDES</div>
+            <h3>Het Grote Brick Duo Toernooi</h3>
+            <p>Speel alle 5 de 3D-uitdagingen achter elkaar (Duel &amp; Samenwerken) en strijd om de Gouden LEGO Trofee!</p>
+          </div>
+          <div class="tourn-go"><span class="btn-xbox-tag">A</span> START</div>
+        </button>
+
+        <div class="challenge-grid" id="challenge-grid"></div>
+      </div>
+    </section>
+
+    <!-- SCREEN 4: IN-GAME HUD -->
+    <section class="hud-overlay hidden" id="hud-overlay">
+      <div class="hud-top">
+        <div class="hud-player p1">
+          <img class="hud-avatar" id="hud-p1-photo" src="photos/schuiver.jpg" alt="" />
+          <div class="hud-p-info">
+            <div class="hud-p-name"><span>P1</span> <strong id="hud-p1-name">SCHUIVER</strong></div>
+            <div class="special-meter">
+              <div class="special-fill" id="hud-p1-special"></div>
+              <span class="special-label" id="hud-p1-ability">X: Mega-Ram</span>
+            </div>
+          </div>
+          <div class="hud-score" id="hud-p1-score">0</div>
+        </div>
+
+        <div class="hud-center">
+          <div class="hud-challenge-name" id="hud-challenge-name">Gouden Steentjes Jacht</div>
+          <div class="hud-timer" id="hud-timer">45</div>
+          <div class="hud-coop-bar hidden" id="hud-coop-bar">
+            <div class="hud-coop-fill" id="hud-coop-fill"></div>
+            <span id="hud-coop-text">0 / 5</span>
+          </div>
+        </div>
+
+        <div class="hud-player p2">
+          <div class="hud-score" id="hud-p2-score">0</div>
+          <div class="hud-p-info">
+            <div class="hud-p-name"><span>P2</span> <strong id="hud-p2-name">X-BOT</strong></div>
+            <div class="special-meter">
+              <div class="special-fill" id="hud-p2-special"></div>
+              <span class="special-label" id="hud-p2-ability">X: Stunt-Sprong</span>
+            </div>
+          </div>
+          <img class="hud-avatar" id="hud-p2-photo" src="photos/xbot.jpg" alt="" />
+        </div>
+      </div>
+
+      <div class="countdown-pop hidden" id="hud-countdown">3</div>
+      <div class="event-banner hidden" id="hud-banner"></div>
+
+      <div class="hud-bottom-bar">
+        <div class="hud-tip" id="hud-tip"></div>
+        <div class="hud-keys">
+          <span><kbd>A</kbd> Spring</span>
+          <span><kbd>B</kbd> Dash</span>
+          <span><kbd>X</kbd> Special</span>
+          <span><kbd>Y</kbd> Gooi</span>
+          <button type="button" class="mini-btn" id="btn-pause-hud">⏸ Pauze (Menu)</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCREEN 5: CHALLENGE RESULT / TOURNAMENT PODIUM -->
+    <section class="screen-overlay" id="screen-result">
+      <div class="result-card">
+        <div class="result-mode-badge" id="result-badge">UITDAGING VOLTOOID</div>
+        <h2 id="result-headline">SPELER 1 WINT! 🏆</h2>
+        <p class="result-subline" id="result-subline"></p>
+
+        <div class="result-scores">
+          <div class="res-player p1">
+            <img id="res-p1-photo" src="photos/schuiver.jpg" alt="" />
+            <div class="res-name" id="res-p1-name">SCHUIVER</div>
+            <div class="res-big-score" id="res-p1-score">0</div>
+            <div class="res-cup hidden" id="res-p1-cup">🏆 Toernooi: 0</div>
+          </div>
+          <div class="res-vs">VS</div>
+          <div class="res-player p2">
+            <img id="res-p2-photo" src="photos/xbot.jpg" alt="" />
+            <div class="res-name" id="res-p2-name">X-BOT</div>
+            <div class="res-big-score" id="res-p2-score">0</div>
+            <div class="res-cup hidden" id="res-p2-cup">🏆 Toernooi: 0</div>
+          </div>
+        </div>
+
+        <div class="result-actions">
+          <button type="button" class="lego-btn primary big" id="btn-result-next">
+            <span class="btn-xbox-tag">A</span> Volgende Uitdaging
+          </button>
+          <button type="button" class="lego-btn secondary" id="btn-result-retry">
+            ↻ Opnieuw Spelen
+          </button>
+          <button type="button" class="lego-btn ghost" id="btn-result-menu">
+            <span class="btn-xbox-tag dark">B</span> Kies Andere Uitdaging
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- NATIVE MODAL DIALOG: XBOX CONTROLLER & KEYBOARD GUIDE + LIVE TESTER -->
+    <dialog id="dialog-controls" class="lego-dialog" closedby="any" aria-labelledby="controls-dialog-title">
+      <div class="dialog-header">
+        <h1 id="controls-dialog-title">🎮 Xbox Controller &amp; Besturing</h1>
+        <form method="dialog">
+          <button type="submit" class="dialog-close" aria-label="Sluiten">✕</button>
+        </form>
+      </div>
+      <div class="dialog-body">
+        <div class="pad-live-status" id="dialog-pad-status"></div>
+
+        <div class="controls-columns">
+          <div class="ctrl-box xbox">
+            <h2>🎮 Xbox Controller (P1 &amp; P2)</h2>
+            <ul>
+              <li><span class="xb-btn stick">LS</span> / <strong>D-Pad</strong> — Lopen, richten &amp; menu</li>
+              <li><span class="xb-btn a">A</span> — Springen / Bevestigen</li>
+              <li><span class="xb-btn b">B</span> of <strong>LT</strong> — Dash / Wegduwen / Terug</li>
+              <li><span class="xb-btn x">X</span> of <strong>RB/RT</strong> — Unieke Speciale Kracht!</li>
+              <li><span class="xb-btn y">Y</span> — Blok gooien (Toren Bouw)</li>
+              <li><span class="xb-btn menu">☰</span> — Pauzeren</li>
+            </ul>
+            <p class="ctrl-note">
+              Tip: Verbind je Xbox controllers via Bluetooth of USB en druk op een willekeurige knop — de game herkent ze direct (inclusief trilfunctie)!
+            </p>
+          </div>
+          <div class="ctrl-box kb">
+            <h2>⌨️ Toetsenbord (Fallback)</h2>
+            <div class="kb-sub">
+              <h3>Speler 1 (Links)</h3>
+              <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Lopen • <kbd>Spatie</kbd> Spring • <kbd>Shift</kbd>/<kbd>E</kbd> Dash • <kbd>F</kbd>/<kbd>Q</kbd> Special • <kbd>R</kbd> Gooi</p>
+            </div>
+            <div class="kb-sub">
+              <h3>Speler 2 (Rechts)</h3>
+              <p><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> Lopen • <kbd>Enter</kbd> Spring • <kbd>R-Shift</kbd>/<kbd>/</kbd> Dash • <kbd>.</kbd>/<kbd>M</kbd> Special • <kbd>,</kbd> Gooi</p>
+            </div>
+            <div class="rumble-test-row">
+              <button type="button" class="lego-btn small secondary" id="btn-test-rumble">
+                📳 Test Xbox Trilfunctie
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <form method="dialog" class="dialog-footer">
+        <button type="submit" value="close" class="lego-btn primary" autofocus>Begrepen!</button>
+      </form>
+    </dialog>
+
+    <!-- NATIVE MODAL DIALOG: PAUSE MENU -->
+    <dialog id="dialog-pause" class="lego-dialog small" closedby="closerequest" aria-labelledby="pause-dialog-title">
+      <div class="dialog-header">
+        <h1 id="pause-dialog-title">⏸ Gepauzeerd</h1>
+      </div>
+      <div class="dialog-body pause-actions">
+        <button type="button" class="lego-btn primary" id="btn-resume" autofocus>
+          <span class="btn-xbox-tag">A</span> Verder Spelen
+        </button>
+        <button type="button" class="lego-btn secondary" id="btn-pause-restart">
+          ↻ Uitdaging Herstarten
+        </button>
+        <button type="button" class="lego-btn ghost" id="btn-pause-challenges">
+          🎯 Andere Uitdaging
+        </button>
+        <button type="button" class="lego-btn ghost" id="btn-pause-select">
+          🧩 Andere LEGO Helden
+        </button>
+      </div>
+    </dialog>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
