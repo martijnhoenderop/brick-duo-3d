@@ -225,8 +225,8 @@ function addSteppedRockBase(parent, width, depth, colorA = 'tan', colorB = 'dark
   addSceneryBrick(parent, colorB, width + 3.0, 1.4, depth + 3.0, 0, -2.4, 0);
 }
 
-function addWaterPlane(parent, colorHex = 0x1384c9, y = -2.35, animators = null) {
-  const waterNormal = getWaterNormalMap();
+function addWaterPlane(parent, colorHex = 0x1384c9, y = -2.35, animators = null, useWaterNormal = true) {
+  const waterNormal = useWaterNormal ? getWaterNormalMap() : null;
   const mat = new THREE.MeshStandardMaterial({
     color: colorHex,
     roughness: 0.09,
@@ -242,7 +242,7 @@ function addWaterPlane(parent, colorHex = 0x1384c9, y = -2.35, animators = null)
   water.userData.isWaterSurface = true;
   parent.add(water);
 
-  if (animators) {
+  if (animators && waterNormal) {
     animators.push((t) => {
       waterNormal.offset.set(t * 0.025, t * 0.016);
     });
@@ -317,9 +317,9 @@ function addDistantMountains(parent, colors = ['teal', 'blue', 'darkGrey']) {
 }
 
 // ==================== 1. SUNNY BRICK ARCHIPELAGO (Title / Select / Podium) ====================
-function buildIslandTheme(group, animators) {
+function buildIslandTheme(group, animators, useWaterNormal = true) {
   addSteppedRockBase(group, 18.5, 10.5, 'tan', 'brown');
-  const { ripples } = addWaterPlane(group, 0x1689cf, -2.25, animators);
+  const { ripples } = addWaterPlane(group, 0x1689cf, -2.25, animators, useWaterNormal);
   animators.push((t) => {
     ripples.position.y = Math.sin(t * 1.4) * 0.05;
   });
@@ -455,9 +455,9 @@ function buildMeadowTheme(group, animators) {
 }
 
 // ==================== 3. MYSTIC BRICK TEMPLE (Dubbele Knoppen Puzzel) ====================
-function buildTempleTheme(group, animators) {
+function buildTempleTheme(group, animators, useWaterNormal = true) {
   addSteppedRockBase(group, 20.6, 15.6, 'darkGrey', 'tan');
-  const { ripples } = addWaterPlane(group, 0x0b7b8f, -2.35, animators);
+  const { ripples } = addWaterPlane(group, 0x0b7b8f, -2.35, animators, useWaterNormal);
   animators.push((t) => {
     ripples.position.y = Math.sin(t * 1.5) * 0.06;
   });
@@ -723,8 +723,9 @@ function buildQuarryTheme(group, animators) {
  * Manages swapping the full 3D themed LEGO diorama environment per screen & challenge.
  */
 export class ThemeEnvironmentManager {
-  constructor(scene) {
+  constructor(scene, isSoftwareGpu = false) {
     this.scene = scene;
+    this.isSoftwareGpu = isSoftwareGpu;
     this.currentKey = null;
     this.group = null;
     this.animators = [];
@@ -740,11 +741,11 @@ export class ThemeEnvironmentManager {
     this.animators = [];
 
     if (themeKey === 'meadow') buildMeadowTheme(this.group, this.animators);
-    else if (themeKey === 'temple') buildTempleTheme(this.group, this.animators);
+    else if (themeKey === 'temple') buildTempleTheme(this.group, this.animators, !this.isSoftwareGpu);
     else if (themeKey === 'stadium') buildStadiumTheme(this.group, this.animators);
     else if (themeKey === 'volcano') buildVolcanoTheme(this.group, this.animators);
     else if (themeKey === 'quarry') buildQuarryTheme(this.group, this.animators);
-    else buildIslandTheme(this.group, this.animators);
+    else buildIslandTheme(this.group, this.animators, !this.isSoftwareGpu);
 
     this.scene.add(this.group);
     return THEME_ATMOSPHERES[themeKey] || THEME_ATMOSPHERES.island;

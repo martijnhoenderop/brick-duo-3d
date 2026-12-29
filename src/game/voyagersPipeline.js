@@ -126,12 +126,12 @@ export function createVoyagersLightingRig(scene, isSoftwareGpu = false) {
 
         float fbm(vec2 p) {
           float v = 0.0;
-          float a = 0.52;
+          float a = 0.56;
           mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
-          for (int i = 0; i < 4; i++) {
+          for (int i = 0; i < 3; i++) {
             v += a * noise(p);
-            p = rot * p * 2.04 + vec2(1.7, 9.2);
-            a *= 0.5;
+            p = rot * p * 2.02 + vec2(1.7, 9.2);
+            a *= 0.48;
           }
           return v;
         }
@@ -144,27 +144,25 @@ export function createVoyagersLightingRig(scene, isSoftwareGpu = false) {
           vec3 col = mix(horizonColor, midColor, smoothstep(0.0, 0.25, h));
           col = mix(col, topColor, smoothstep(0.22, 0.82, h));
           float sunDot = max(dot(dir, normalize(sunDir)), 0.0);
-          col += cloudLitColor * pow(sunDot, 16.0) * 0.42;
+          col += cloudLitColor * pow(sunDot, 14.0) * 0.44;
 
-          // Volumetric cloud slab projected onto curved upper atmosphere
-          if (uCloudsEnabled > 0.5 && dir.y > 0.015) {
-            vec2 cloudUv = dir.xz / (dir.y + 0.19) * 0.92;
+          // Fast Volumetric FBM Clouds with sunlit top scattering & cool undersides
+          if (uCloudsEnabled > 0.5 && dir.y > 0.02) {
+            vec2 cloudUv = dir.xz / (dir.y + 0.2) * 0.9;
             vec2 wind = vec2(uTime * 0.016, uTime * 0.006);
             float base = fbm(cloudUv + wind);
-            float detail = fbm(cloudUv * 2.35 - wind * 1.4);
-            float density = smoothstep(0.45, 0.78, base * 0.78 + detail * 0.28);
+            float density = smoothstep(0.46, 0.82, base);
 
-            // Directional self-shadowing along sun vector for puffy 3D volumetric depth!
-            vec2 sunStep = normalize(sunDir.xz + vec2(0.001)) * 0.16;
-            float occ = fbm(cloudUv + wind + sunStep);
-            float lit = clamp(0.65 + (base - occ) * 2.4 + pow(sunDot, 4.0) * 0.55, 0.0, 1.25);
+            // Single directional sun-step sample for genuine 3D cloud self-shadowing!
+            vec2 sunStep = normalize(sunDir.xz + vec2(0.001)) * 0.17;
+            float occ = noise((cloudUv + wind + sunStep) * 1.4);
+            float lit = clamp(0.62 + (base - occ) * 1.85 + pow(sunDot, 4.0) * 0.55, 0.0, 1.25);
 
             vec3 cloudCol = mix(cloudShadowColor, cloudLitColor, clamp(lit, 0.0, 1.0));
-            // Silver-lining forward scatter near sun
-            cloudCol += cloudLitColor * pow(sunDot, 8.0) * 0.35 * (1.0 - density * 0.5);
+            cloudCol += cloudLitColor * pow(sunDot, 8.0) * 0.36 * (1.0 - density * 0.45);
 
-            float horizonFade = smoothstep(0.02, 0.24, dir.y);
-            col = mix(col, cloudCol, density * horizonFade * 0.9);
+            float horizonFade = smoothstep(0.02, 0.22, dir.y);
+            col = mix(col, cloudCol, density * horizonFade * 0.92);
           }
 
           gl_FragColor = vec4(col, 1.0);
@@ -336,29 +334,28 @@ const VoyagersLensShader = {
 
       vec3 rgb = col.rgb;
 
-      // 2. Layer 8: Screen-Space Reflections (SSR) — march upward to catch bright objects/lights reflected on water & glossy surfaces!
+      // 2. Layer 8: Screen-Space Reflections (SSR) — fast 3-tap vertical screen-space march on glossy/water/lava bands!
       if (uSsrStrength > 0.01) {
-        // Fresnel increases near grazing water/floor zones (upper/outer reflective water & lower foreground sheen)
         float waterBlue = clamp((rgb.b - max(rgb.r, rgb.g) * 0.72) * 2.4, 0.0, 1.0);
         float lavaGlow = clamp((rgb.r - rgb.b * 1.5) * 0.85, 0.0, 1.0);
-        float glossyMask = clamp(waterBlue * 0.95 + lavaGlow * 0.35 + (1.0 - smoothstep(0.18, 0.55, vUv.y)) * 0.16, 0.0, 1.0);
+        float glossyMask = clamp(waterBlue * 0.95 + lavaGlow * 0.35, 0.0, 1.0);
 
-        if (glossyMask > 0.04) {
+        if (glossyMask > 0.12) {
           vec3 reflAcc = vec3(0.0);
           float reflW = 0.0;
           float ripple = sin(vUv.y * 85.0 + uTime * 2.8) * 0.0032;
-          for (int s = 1; s <= 4; s++) {
-            float stepY = float(s) * 0.042;
+          for (int s = 1; s <= 3; s++) {
+            float stepY = float(s) * 0.052;
             vec2 rUv = vec2(clamp(vUv.x + ripple * float(s), 0.002, 0.998), clamp(vUv.y + stepY, 0.002, 0.998));
             vec3 sampleCol = texture2D(tDiffuse, rUv).rgb;
             float luma = dot(sampleCol, vec3(0.299, 0.587, 0.114));
-            float w = smoothstep(0.32, 0.92, luma) * (1.15 - float(s) * 0.2);
+            float w = smoothstep(0.32, 0.9, luma) * (1.1 - float(s) * 0.24);
             reflAcc += sampleCol * w;
             reflW += w;
           }
           if (reflW > 0.001) {
             vec3 reflCol = reflAcc / max(reflW, 0.45);
-            rgb = mix(rgb, rgb + reflCol * 0.58, glossyMask * uSsrStrength);
+            rgb = mix(rgb, rgb + reflCol * 0.62, glossyMask * uSsrStrength);
           }
         }
       }

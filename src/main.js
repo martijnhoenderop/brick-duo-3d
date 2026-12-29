@@ -79,7 +79,7 @@ const renderLayers = {
   bloom: true,
 };
 
-const themeMgr = new ThemeEnvironmentManager(scene);
+const themeMgr = new ThemeEnvironmentManager(scene, isSoftwareGpu);
 const particles = new ParticleSystem(scene);
 const dustMotes = new AtmosphericDust(scene, 95);
 const assemblyMgr = new BrickAssemblyManager();
@@ -715,6 +715,21 @@ document.getElementById('btn-mute').addEventListener('click', (e) => {
   e.currentTarget.setAttribute('aria-pressed', String(muted));
 });
 
+const layersPanel = document.getElementById('render-layers-panel');
+const btnVoyagers = document.getElementById('btn-voyagers');
+if (layersPanel && btnVoyagers) {
+  layersPanel.addEventListener('toggle', (e) => {
+    btnVoyagers.setAttribute('aria-expanded', String(e.newState === 'open'));
+  });
+  if (!Object.hasOwn(HTMLElement.prototype, 'popover')) {
+    btnVoyagers.addEventListener('click', () => {
+      if (layersPanel.open) layersPanel.close();
+      else layersPanel.show();
+      btnVoyagers.setAttribute('aria-expanded', String(layersPanel.open));
+    });
+  }
+}
+
 const layerCheckboxes = document.querySelectorAll('#layers-list input[data-layer]');
 function syncLayerCheckboxes() {
   layerCheckboxes.forEach((cb) => {
@@ -966,7 +981,7 @@ setScreen('title');
 
 function scheduleNextFrame() {
   if (isSoftwareGpu) {
-    setTimeout(() => requestAnimationFrame(loop), 150);
+    setTimeout(() => requestAnimationFrame(loop), 220);
   } else {
     requestAnimationFrame(loop);
   }
