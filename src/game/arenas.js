@@ -178,22 +178,42 @@ export class AtmosphericDust {
     this.mat = mat;
     this.points = new THREE.Points(geo, mat);
     this.time = 0;
+    this.mode = 'drift';
     scene.add(this.points);
   }
 
-  setColor(hex) {
+  setColor(hex, mode = 'drift') {
     this.mat.color.setHex(hex);
+    this.mode = mode;
+    this.mat.size = mode === 'rise' ? 0.3 : mode === 'sparkle' ? 0.28 : 0.24;
+  }
+
+  setVisible(v) {
+    this.points.visible = v;
   }
 
   update(dt) {
+    if (!this.points.visible) return;
     this.time += dt;
     const posAttr = this.points.geometry.attributes.position;
     for (let i = 0; i < posAttr.count; i++) {
       const ph = this.phases[i];
-      let y = posAttr.getY(i) + Math.sin(this.time * 0.65 + ph) * dt * 0.14;
-      let x = posAttr.getX(i) + Math.cos(this.time * 0.42 + ph) * dt * 0.12;
-      if (y > 12) y = 1.0;
-      if (y < 0.6) y = 11.0;
+      let x = posAttr.getX(i);
+      let y = posAttr.getY(i);
+      if (this.mode === 'rise') {
+        // Rising fiery volcanic embers & sparks!
+        y += (1.1 + (i % 5) * 0.28) * dt;
+        x += Math.sin(this.time * 1.8 + ph) * dt * 0.45;
+      } else if (this.mode === 'sparkle') {
+        // Floating temple fireflies!
+        y += Math.sin(this.time * 1.4 + ph) * dt * 0.35;
+        x += Math.cos(this.time * 1.1 + ph) * dt * 0.35;
+      } else {
+        y += Math.sin(this.time * 0.65 + ph) * dt * 0.14;
+        x += Math.cos(this.time * 0.42 + ph) * dt * 0.12;
+      }
+      if (y > 12) y = 0.6;
+      if (y < 0.4) y = 11.0;
       posAttr.setXY(i, x, y);
     }
     posAttr.needsUpdate = true;

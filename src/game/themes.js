@@ -1,94 +1,123 @@
 import * as THREE from 'three';
-import { LEGO_COLORS } from './legoBuilder.js';
+import { getWaterNormalMap, LEGO_COLORS } from './legoBuilder.js';
 
 /**
- * Per-theme lighting, sky dome, fog, and particle atmosphere presets.
- * Replaces the wooden table with rich, multi-layered LEGO Voyagers dioramas!
+ * Per-theme lighting, volumetric clouds, GI bounce, fog, and particle atmosphere presets.
  */
 export const THEME_ATMOSPHERES = {
   island: {
-    skyTop: 0x3b8ce2,
-    skyMid: 0xaad8fb,
-    skyHorizon: 0xffdfba,
+    skyTop: 0x2c7dd9,
+    skyMid: 0x9cd2fa,
+    skyHorizon: 0xffddb5,
+    cloudLit: 0xfff8eb,
+    cloudShadow: 0x7da4cc,
     fogColor: 0xe6d6c3,
-    fogDensity: 0.0115,
+    fogDensity: 0.011,
     sunColor: 0xffe4b8,
-    sunIntensity: 2.35,
+    sunIntensity: 2.4,
     sunPos: [15, 19, 13],
     hemiSky: 0xcce8ff,
     hemiGround: 0x2c6b8a,
+    giBounce: 0x3ec6e8,
+    giIntensity: 0.58,
     rimColor: 0x8fd4ff,
     moteColor: 0xfff3cc,
+    moteMode: 'drift',
   },
   meadow: {
-    skyTop: 0x4b99eb,
-    skyMid: 0xbde2fa,
-    skyHorizon: 0xffe6bd,
+    skyTop: 0x3b8ce2,
+    skyMid: 0xb6dffa,
+    skyHorizon: 0xffe3b5,
+    cloudLit: 0xfff9ec,
+    cloudShadow: 0x8da9c4,
     fogColor: 0xeadbc5,
-    fogDensity: 0.0105,
+    fogDensity: 0.01,
     sunColor: 0xffe8c0,
-    sunIntensity: 2.4,
+    sunIntensity: 2.45,
     sunPos: [16, 18, 12],
     hemiSky: 0xd9f0ff,
     hemiGround: 0x45733b,
+    giBounce: 0x62cc56,
+    giIntensity: 0.65,
     rimColor: 0xffe0a3,
     moteColor: 0xfff6c7,
+    moteMode: 'drift',
   },
   temple: {
-    skyTop: 0x1d4b8c,
-    skyMid: 0x5ca4d6,
-    skyHorizon: 0xffe0b2,
-    fogColor: 0x8cb8c9,
-    fogDensity: 0.0125,
+    skyTop: 0x163d7a,
+    skyMid: 0x4e96cc,
+    skyHorizon: 0xffdca8,
+    cloudLit: 0xffe8cc,
+    cloudShadow: 0x476b8f,
+    fogColor: 0x7baec2,
+    fogDensity: 0.012,
     sunColor: 0xffe3b5,
-    sunIntensity: 2.15,
+    sunIntensity: 2.2,
     sunPos: [-14, 18, 13],
     hemiSky: 0x9de4ff,
     hemiGround: 0x1d4d5c,
+    giBounce: 0x22e3f5,
+    giIntensity: 0.72,
     rimColor: 0x5ce6ff,
-    moteColor: 0x99f6ff,
+    moteColor: 0x80f7ff,
+    moteMode: 'sparkle',
   },
   stadium: {
-    skyTop: 0x2e7de0,
-    skyMid: 0x9fd0f7,
-    skyHorizon: 0xffe8cc,
+    skyTop: 0x236fd6,
+    skyMid: 0x95c9f5,
+    skyHorizon: 0xffe5c4,
+    cloudLit: 0xffffff,
+    cloudShadow: 0x83a0bf,
     fogColor: 0xdbe6f0,
-    fogDensity: 0.0095,
+    fogDensity: 0.009,
     sunColor: 0xfff0d4,
-    sunIntensity: 2.45,
+    sunIntensity: 2.5,
     sunPos: [14, 22, 15],
     hemiSky: 0xd8ecff,
     hemiGround: 0x3b6e42,
+    giBounce: 0x5bd47a,
+    giIntensity: 0.55,
     rimColor: 0x99d1ff,
     moteColor: 0xffffff,
+    moteMode: 'drift',
   },
   volcano: {
-    skyTop: 0x1d1130,
-    skyMid: 0x6b2442,
-    skyHorizon: 0xff6e2e,
-    fogColor: 0x451b26,
-    fogDensity: 0.0145,
+    skyTop: 0x160a26,
+    skyMid: 0x5e1c3a,
+    skyHorizon: 0xff6224,
+    cloudLit: 0xff9d5c,
+    cloudShadow: 0x2d1124,
+    fogColor: 0x421722,
+    fogDensity: 0.0135,
     sunColor: 0xff9a52,
     sunIntensity: 2.25,
     sunPos: [-13, 15, 11],
     hemiSky: 0xff8f66,
-    hemiGround: 0x7a1c08,
+    hemiGround: 0x8f1d00,
+    giBounce: 0xff5a0d,
+    giIntensity: 1.05,
     rimColor: 0xff5a1f,
-    moteColor: 0xff9d3b,
+    moteColor: 0xffa63b,
+    moteMode: 'rise',
   },
   quarry: {
-    skyTop: 0x4a8be0,
-    skyMid: 0xbfdcf7,
-    skyHorizon: 0xffd7a3,
+    skyTop: 0x3c7fd9,
+    skyMid: 0xb5d6f5,
+    skyHorizon: 0xffd299,
+    cloudLit: 0xfff4e0,
+    cloudShadow: 0x9c8c80,
     fogColor: 0xecd2b5,
-    fogDensity: 0.011,
+    fogDensity: 0.0105,
     sunColor: 0xffe0ad,
-    sunIntensity: 2.4,
+    sunIntensity: 2.45,
     sunPos: [16, 17, 13],
     hemiSky: 0xffe9cc,
     hemiGround: 0x8c5630,
+    giBounce: 0xf0a648,
+    giIntensity: 0.62,
     rimColor: 0xffc478,
     moteColor: 0xffe8b3,
+    moteMode: 'drift',
   },
 };
 
@@ -196,28 +225,40 @@ function addSteppedRockBase(parent, width, depth, colorA = 'tan', colorB = 'dark
   addSceneryBrick(parent, colorB, width + 3.0, 1.4, depth + 3.0, 0, -2.4, 0);
 }
 
-function addWaterPlane(parent, colorHex = 0x1384c9, y = -2.35) {
+function addWaterPlane(parent, colorHex = 0x1384c9, y = -2.35, animators = null) {
+  const waterNormal = getWaterNormalMap();
   const mat = new THREE.MeshStandardMaterial({
     color: colorHex,
-    roughness: 0.18,
-    metalness: 0.12,
-    envMapIntensity: 1.35,
+    roughness: 0.09,
+    metalness: 0.24,
+    normalMap: waterNormal,
+    normalScale: new THREE.Vector2(0.55, 0.55),
+    envMapIntensity: 1.95,
   });
   const water = new THREE.Mesh(new THREE.PlaneGeometry(140, 120), mat);
   water.rotation.x = -Math.PI / 2;
   water.position.y = y;
   water.receiveShadow = true;
+  water.userData.isWaterSurface = true;
   parent.add(water);
 
-  // Subtle LEGO stud-foam rings catching sunlight across the ocean/lagoon
+  if (animators) {
+    animators.push((t) => {
+      waterNormal.offset.set(t * 0.025, t * 0.016);
+    });
+  }
+
+  // GPU-instanced LEGO stud-foam rings catching sunlight across the ocean/lagoon
   const rippleGeo = new THREE.CylinderGeometry(0.42, 0.45, 0.12, 8);
   const rippleMat = new THREE.MeshStandardMaterial({
-    color: 0x4cc9ff,
-    roughness: 0.2,
-    metalness: 0.05,
+    color: 0x62d4ff,
+    roughness: 0.16,
+    metalness: 0.08,
+    envMapIntensity: 1.5,
   });
-  const count = 48;
+  const count = 56;
   const ripples = new THREE.InstancedMesh(rippleGeo, rippleMat, count);
+  ripples.userData.isInstancedDetail = true;
   const dummy = new THREE.Object3D();
   for (let i = 0; i < count; i++) {
     const ang = (i / count) * Math.PI * 2 + (i % 5) * 0.28;
@@ -229,6 +270,33 @@ function addWaterPlane(parent, colorHex = 0x1384c9, y = -2.35) {
   ripples.instanceMatrix.needsUpdate = true;
   parent.add(ripples);
   return { water, ripples };
+}
+
+function addInstancedFlowers(parent, count = 120, y = -2.32) {
+  const flowerGeo = new THREE.CylinderGeometry(0.2, 0.22, 0.26, 6);
+  const flowerMat = new THREE.MeshStandardMaterial({ roughness: 0.28, metalness: 0.04 });
+  const inst = new THREE.InstancedMesh(flowerGeo, flowerMat, count);
+  inst.userData.isInstancedDetail = true;
+  const palette = [0xf4c20d, 0xeeeff2, 0xc91a1f, 0x16b5df, 0xa8155d, 0x76bc15];
+  const dummy = new THREE.Object3D();
+  const col = new THREE.Color();
+  for (let i = 0; i < count; i++) {
+    const ang = (i / count) * Math.PI * 2 + (i % 9) * 0.19;
+    const dist = 12.2 + (i % 11) * 1.45;
+    const x = Math.cos(ang) * dist * 1.25;
+    const z = Math.sin(ang) * dist * 0.9;
+    if (Math.abs(x) < 11 && Math.abs(z) < 8.5) continue;
+    dummy.position.set(x, y, z);
+    dummy.scale.setScalar(0.8 + (i % 3) * 0.28);
+    dummy.updateMatrix();
+    inst.setMatrixAt(i, dummy.matrix);
+    col.setHex(palette[i % palette.length]);
+    inst.setColorAt(i, col);
+  }
+  inst.instanceMatrix.needsUpdate = true;
+  inst.instanceColor.needsUpdate = true;
+  parent.add(inst);
+  return inst;
 }
 
 function addDistantMountains(parent, colors = ['teal', 'blue', 'darkGrey']) {
@@ -251,7 +319,7 @@ function addDistantMountains(parent, colors = ['teal', 'blue', 'darkGrey']) {
 // ==================== 1. SUNNY BRICK ARCHIPELAGO (Title / Select / Podium) ====================
 function buildIslandTheme(group, animators) {
   addSteppedRockBase(group, 18.5, 10.5, 'tan', 'brown');
-  const { ripples } = addWaterPlane(group, 0x1689cf, -2.25);
+  const { ripples } = addWaterPlane(group, 0x1689cf, -2.25, animators);
   animators.push((t) => {
     ripples.position.y = Math.sin(t * 1.4) * 0.05;
   });
@@ -375,6 +443,7 @@ function buildMeadowTheme(group, animators) {
   addLegoTree(group, 17.8, -0.7, 3.5, 1.3, 'green');
   addLegoTree(group, -7.5, 0.8, -19.5, 1.4, 'green');
   addLegoTree(group, 5.5, 1.4, -20.5, 1.5, 'green');
+  addInstancedFlowers(group, 120, -2.28);
 
   addDistantMountains(group, ['green', 'teal', 'blue']);
   const c1 = addLegoCloud(group, -13, 10.5, -22, 1.5);
@@ -388,7 +457,7 @@ function buildMeadowTheme(group, animators) {
 // ==================== 3. MYSTIC BRICK TEMPLE (Dubbele Knoppen Puzzel) ====================
 function buildTempleTheme(group, animators) {
   addSteppedRockBase(group, 20.6, 15.6, 'darkGrey', 'tan');
-  const { ripples } = addWaterPlane(group, 0x0b7b8f, -2.35);
+  const { ripples } = addWaterPlane(group, 0x0b7b8f, -2.35, animators);
   animators.push((t) => {
     ripples.position.y = Math.sin(t * 1.5) * 0.06;
   });

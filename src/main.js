@@ -9,8 +9,14 @@ import {
   ParticleSystem,
 } from './game/arenas.js';
 import { ChallengeController, CHALLENGES } from './game/challenges.js';
-import { addBrick, addCylinderBrick, BrickAssemblyManager } from './game/legoBuilder.js';
 import {
+  addBrick,
+  addCylinderBrick,
+  BrickAssemblyManager,
+  setLegoMaterialLayers,
+} from './game/legoBuilder.js';
+import {
+  applyGiToggle,
   applyThemeAtmosphere,
   createVoyagersComposer,
   createVoyagersEnvironment,
@@ -35,7 +41,7 @@ if (!('closedBy' in HTMLDialogElement.prototype)) {
   }
 }
 
-// ==================== THREE.JS + LEGO VOYAGERS RENDERING SETUP ====================
+// ==================== THREE.JS + 10-LAYER RENDERING SETUP ====================
 const canvas = document.getElementById('game-canvas');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 const gl = renderer.getContext();
@@ -51,23 +57,66 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.06;
 
 const scene = new THREE.Scene();
-scene.environment = createVoyagersEnvironment(renderer);
+const voyagersEnvTex = createVoyagersEnvironment(renderer);
+scene.environment = voyagersEnvTex;
 const lightingRig = createVoyagersLightingRig(scene, isSoftwareGpu);
 
 const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.1, 180);
 camera.position.set(0, 8, 15);
 
 const voyagersFx = createVoyagersComposer(renderer, scene, camera, isSoftwareGpu);
-let voyagersFxEnabled = true;
+
+const renderLayers = {
+  bevel: true,
+  pbr: true,
+  normalMap: true,
+  instancing: true,
+  clouds: true,
+  shadows: true,
+  gi: true,
+  ssr: true,
+  particles: true,
+  bloom: true,
+};
 
 const themeMgr = new ThemeEnvironmentManager(scene);
 const particles = new ParticleSystem(scene);
-const dustMotes = new AtmosphericDust(scene, 90);
+const dustMotes = new AtmosphericDust(scene, 95);
 const assemblyMgr = new BrickAssemblyManager();
+
+function applyRenderLayers() {
+  // 2 & 3. PBR + Tangent-Space Normal Maps
+  setLegoMaterialLayers({ pbr: renderLayers.pbr, normalMap: renderLayers.normalMap });
+  // 4. GPU Instancing visibility across baseplate studs & theme foliage/ripples
+  scene.traverse((obj) => {
+    if (obj.isInstancedMesh) {
+      obj.visible = renderLayers.instancing;
+    }
+  });
+  // 5. Volumetric Clouds
+  lightingRig.skyUniforms.uCloudsEnabled.value = renderLayers.clouds ? 1.0 : 0.0;
+  // 6. Shadow Maps
+  renderer.shadowMap.enabled = renderLayers.shadows;
+  lightingRig.sunLight.castShadow = renderLayers.shadows;
+  // 7. Multi-Bounce Global Illumination (GI)
+  scene.environment = renderLayers.gi || renderLayers.pbr ? voyagersEnvTex : null;
+  applyGiToggle(lightingRig, renderLayers.gi);
+  voyagersFx.lensPass.uniforms.uGiContrast.value = renderLayers.gi ? 1.0 : 0.0;
+  // 8. Screen-Space Reflections (SSR)
+  voyagersFx.lensPass.uniforms.uSsrStrength.value = renderLayers.ssr ? 0.34 : 0.0;
+  // 9. Particle System
+  dustMotes.setVisible(renderLayers.particles);
+  if (!renderLayers.particles) particles.clear();
+  // 10. Cinematic Bloom
+  voyagersFx.bloomPass.enabled = renderLayers.bloom;
+  // Tilt-shift depth accompanies Voyagers GI/Bloom look
+  voyagersFx.lensPass.uniforms.uBlurAmount.value = renderLayers.bevel ? 2.65 : 0.0;
+}
 
 function switchTheme(themeKey) {
   const preset = themeMgr.setTheme(themeKey);
-  applyThemeAtmosphere(lightingRig, scene, preset, dustMotes);
+  applyThemeAtmosphere(lightingRig, scene, preset, dustMotes, renderLayers.gi);
+  applyRenderLayers();
 }
 
 window.addEventListener('resize', () => {
@@ -666,11 +715,34 @@ document.getElementById('btn-mute').addEventListener('click', (e) => {
   e.currentTarget.setAttribute('aria-pressed', String(muted));
 });
 
-document.getElementById('btn-voyagers').addEventListener('click', (e) => {
-  sound.click();
-  voyagersFxEnabled = !voyagersFxEnabled;
-  e.currentTarget.textContent = voyagersFxEnabled ? '✨ Voyagers FX' : '✨ FX Uit';
-  e.currentTarget.setAttribute('aria-pressed', String(voyagersFxEnabled));
+const layerCheckboxes = document.querySelectorAll('#layers-list input[data-layer]');
+function syncLayerCheckboxes() {
+  layerCheckboxes.forEach((cb) => {
+    cb.checked = Boolean(renderLayers[cb.dataset.layer]);
+  });
+}
+layerCheckboxes.forEach((cb) => {
+  cb.addEventListener('change', () => {
+    sound.click();
+    renderLayers[cb.dataset.layer] = cb.checked;
+    applyRenderLayers();
+  });
+});
+document.getElementById('btn-layers-all').addEventListener('click', () => {
+  sound.confirm();
+  Object.keys(renderLayers).forEach((k) => {
+    renderLayers[k] = true;
+  });
+  syncLayerCheckboxes();
+  applyRenderLayers();
+});
+document.getElementById('btn-layers-raw').addEventListener('click', () => {
+  sound.back();
+  Object.keys(renderLayers).forEach((k) => {
+    renderLayers[k] = false;
+  });
+  syncLayerCheckboxes();
+  applyRenderLayers();
 });
 
 document.getElementById('btn-music').addEventListener('click', (e) => {
@@ -955,12 +1027,15 @@ function loop(now) {
     }
   }
 
+  lightingRig.skyUniforms.uTime.value = clockTime;
+  voyagersFx.lensPass.uniforms.uTime.value = clockTime;
   themeMgr.update(dt);
   assemblyMgr.update(dt);
   dustMotes.update(dt);
   particles.update(dt);
 
-  if (voyagersFxEnabled) {
+  const needsPost = renderLayers.bloom || renderLayers.ssr || renderLayers.bevel || renderLayers.gi;
+  if (needsPost) {
     voyagersFx.composer.render();
   } else {
     renderer.render(scene, camera);

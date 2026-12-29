@@ -825,6 +825,17 @@ export class ChallengeController {
     p.squashX += (1 - p.squashX) * Math.min(1, dt * 10);
     p.squashY += (1 - p.squashY) * Math.min(1, dt * 10);
 
+    // Dynamic running / turbo particle trail (Layer 9 Particle System!)
+    const horizSpd = Math.hypot(p.vel.x, p.vel.z);
+    if (p.grounded && horizSpd > 5.5 && Math.random() < (p.turboTimer > 0 ? 0.45 : 0.14)) {
+      this.particles.burst(
+        p.pos,
+        p.turboTimer > 0 ? ['yellow', 'orange', 'cyan'] : ['white', 'yellow'],
+        p.turboTimer > 0 ? 2 : 1,
+        p.turboTimer > 0 ? 3.5 : 1.8
+      );
+    }
+
     // Apply transform & animations
     p.root.position.copy(p.pos);
     p.visual.root.rotation.y = p.facing;
@@ -832,7 +843,7 @@ export class ChallengeController {
     p.indicator.group.visible = p.pos.y > -1.0;
 
     animateLegoCharacter(p.visual, dt, {
-      speed: Math.hypot(p.vel.x, p.vel.z),
+      speed: horizSpd,
       animTime: p.animTime,
       grounded: p.grounded,
       dashing: p.dashTimer > 0 || p.turboTimer > 0,

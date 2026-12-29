@@ -29,8 +29,8 @@
         </button>
       </div>
       <div class="utility-btns">
-        <button type="button" class="mini-btn" id="btn-voyagers" aria-pressed="true" title="LEGO Voyagers belichting & bokeh aan/uit">
-          ✨ Voyagers FX
+        <button type="button" class="mini-btn" id="btn-voyagers" popovertarget="render-layers-panel" title="Schakel de 10 rendering-lagen live aan of uit">
+          ✨ 10 Lagen
         </button>
         <button type="button" class="mini-btn" id="btn-music" aria-pressed="true" title="Muziek aan/uit">
           🎵 Muziek
@@ -327,6 +327,30 @@
         <button type="button" class="lego-btn ghost" id="btn-pause-select">
           🧩 Andere LEGO Helden
         </button>
+      </div>
+    </dialog>
+
+    <!-- NON-MODAL POPOVER DIALOG: 10 RENDERING LAYERS LIVE STUDIO (Modern Web Guidance Rule 2) -->
+    <dialog id="render-layers-panel" popover="auto" class="layers-popover" aria-labelledby="layers-panel-title">
+      <div class="layers-head">
+        <h2 id="layers-panel-title">✨ 10 Render-Lagen (Live)</h2>
+        <button type="button" class="dialog-close" popovertarget="render-layers-panel" popovertargetaction="hide" aria-label="Sluiten">✕</button>
+      </div>
+      <div class="layers-presets">
+        <button type="button" class="mini-btn accent" id="btn-layers-all">Alles Aan (Ultra)</button>
+        <button type="button" class="mini-btn" id="btn-layers-raw">Kaal (Basis)</button>
+      </div>
+      <div class="layers-list" id="layers-list">
+        <label><input type="checkbox" data-layer="bevel" checked /><span>1. Sculpted 3D LEGO (Afgerond)</span></label>
+        <label><input type="checkbox" data-layer="pbr" checked /><span>2. PBR (ABS Clearcoat &amp; IOR)</span></label>
+        <label><input type="checkbox" data-layer="normalMap" checked /><span>3. Normal Maps (ABS &amp; Water)</span></label>
+        <label><input type="checkbox" data-layer="instancing" checked /><span>4. GPU Instancing (Noppen &amp; Bloemen)</span></label>
+        <label><input type="checkbox" data-layer="clouds" checked /><span>5. Volumetrische Wolken</span></label>
+        <label><input type="checkbox" data-layer="shadows" checked /><span>6. Shadow Maps</span></label>
+        <label><input type="checkbox" data-layer="gi" checked /><span>7. Global Illumination (Bounce GI)</span></label>
+        <label><input type="checkbox" data-layer="ssr" checked /><span>8. Screen-Space Reflecties (SSR)</span></label>
+        <label><input type="checkbox" data-layer="particles" checked /><span>9. Particle System (Vonken &amp; Stof)</span></label>
+        <label><input type="checkbox" data-layer="bloom" checked /><span>10. Cinematische Bloom</span></label>
       </div>
     </dialog>
 

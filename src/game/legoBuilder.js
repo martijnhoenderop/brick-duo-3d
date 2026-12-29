@@ -32,90 +32,178 @@ const materialCache = new Map();
 const roundedBoxCache = new Map();
 const eyeTextureCache = new Map();
 
-let absMicroBumpTex = null;
+let absNormalTex = null;
 let absRoughnessTex = null;
+let waterNormalTex = null;
 let realisticStudGeo = null;
 let studRingAoMat = null;
 let studRingAoGeo = null;
 
 /**
- * Generates procedural micro-surface textures simulating real injection-molded LEGO ABS plastic:
- * faint mold sheen variation + ultra-fine handling micro-scratches that catch golden-hour light.
+ * Converts a 2D heightfield array into a crisp tangent-space RGB Normal Map texture.
+ */
+function heightfieldToNormalTexture(heightData, size, strength = 2.0, repeat = 2) {
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const img = ctx.createImageData(size, size);
+  const d = img.data;
+
+  const sample = (x, y) => {
+    const wx = ((x % size) + size) % size;
+    const wy = ((y % size) + size) % size;
+    return heightData[wy * size + wx];
+  };
+
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const dx = (sample(x + 1, y) - sample(x - 1, y)) * strength;
+      const dy = (sample(x, y + 1) - sample(x, y - 1)) * strength;
+      const nx = -dx;
+      const ny = -dy;
+      const nz = 1.0;
+      const len = Math.hypot(nx, ny, nz) || 1;
+      const idx = (y * size + x) * 4;
+      d[idx] = Math.round(((nx / len) * 0.5 + 0.5) * 255);
+      d[idx + 1] = Math.round(((ny / len) * 0.5 + 0.5) * 255);
+      d[idx + 2] = Math.round(((nz / len) * 0.5 + 0.5) * 255);
+      d[idx + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeat, repeat);
+  return tex;
+}
+
+/**
+ * Generates real tangent-space Normal Maps + PBR Roughness Map for injection-molded LEGO ABS plastic
+ * (subtle micro-pebble grain, faint mold sheen variation, and delicate handling micro-scuffs).
  */
 function ensureAbsTextures() {
-  if (absMicroBumpTex && absRoughnessTex) return;
+  if (absNormalTex && absRoughnessTex) return;
 
   const size = 256;
-  const bumpCanvas = document.createElement('canvas');
-  bumpCanvas.width = size;
-  bumpCanvas.height = size;
-  const bCtx = bumpCanvas.getContext('2d');
+  const height = new Float32Array(size * size);
 
   const roughCanvas = document.createElement('canvas');
   roughCanvas.width = size;
   roughCanvas.height = size;
   const rCtx = roughCanvas.getContext('2d');
-
-  // Neutral base
-  bCtx.fillStyle = '#808080';
-  bCtx.fillRect(0, 0, size, size);
-  rCtx.fillStyle = '#383838'; // ~0.22 base roughness
+  rCtx.fillStyle = '#363636'; // ~0.21 crisp glossy ABS base roughness
   rCtx.fillRect(0, 0, size, size);
 
-  // Subtle deterministic pseudo-random generator
   let seed = 1337;
   const rand = () => {
     seed = (seed * 16807) % 2147483647;
     return (seed - 1) / 2147483646;
   };
 
-  // Faint plastic injection swirl / sheen patches
+  // Subtle periodic ABS plastic micro-grain
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const u = (x / size) * Math.PI * 2;
+      const v = (y / size) * Math.PI * 2;
+      const grain =
+        Math.sin(u * 14 + v * 9) * 0.14 +
+        Math.cos(u * 23 - v * 17) * 0.1 +
+        (rand() - 0.5) * 0.12;
+      height[y * size + x] = grain;
+    }
+  }
+
+  // Faint plastic injection swirl patches on roughness map
   for (let i = 0; i < 48; i++) {
     const x = rand() * size;
     const y = rand() * size;
     const rad = 18 + rand() * 38;
     const g = rCtx.createRadialGradient(x, y, 2, x, y, rad);
-    const tone = rand() > 0.5 ? 'rgba(85,85,85,0.12)' : 'rgba(30,30,30,0.12)';
+    const tone = rand() > 0.5 ? 'rgba(92,92,92,0.14)' : 'rgba(24,24,24,0.14)';
     g.addColorStop(0, tone);
-    g.addColorStop(1, 'rgba(56,56,56,0)');
+    g.addColorStop(1, 'rgba(54,54,54,0)');
     rCtx.fillStyle = g;
     rCtx.beginPath();
     rCtx.arc(x, y, rad, 0, Math.PI * 2);
     rCtx.fill();
   }
 
-  // Ultra-fine plastic micro-scuffs (like real played-with LEGO bricks in LEGO Voyagers!)
-  for (let i = 0; i < 95; i++) {
-    const x = rand() * size;
-    const y = rand() * size;
-    const len = 8 + rand() * 26;
+  // Fine molded micro-scuffs etched into both heightfield (normal map) and roughness map
+  for (let i = 0; i < 85; i++) {
+    const x0 = rand() * size;
+    const y0 = rand() * size;
+    const len = 10 + rand() * 28;
     const ang = rand() * Math.PI * 2;
-    const alpha = 0.04 + rand() * 0.07;
-
-    bCtx.strokeStyle = `rgba(165,165,165,${alpha})`;
-    bCtx.lineWidth = 0.7;
-    bCtx.beginPath();
-    bCtx.moveTo(x, y);
-    bCtx.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
-    bCtx.stroke();
-
-    rCtx.strokeStyle = `rgba(135,135,135,${alpha * 1.4})`;
+    const steps = Math.ceil(len);
+    for (let s = 0; s < steps; s++) {
+      const px = Math.floor(x0 + Math.cos(ang) * s);
+      const py = Math.floor(y0 + Math.sin(ang) * s);
+      const wx = ((px % size) + size) % size;
+      const wy = ((py % size) + size) % size;
+      height[wy * size + wx] -= 0.35;
+    }
+    rCtx.strokeStyle = `rgba(145,145,145,${0.06 + rand() * 0.08})`;
     rCtx.lineWidth = 0.9;
     rCtx.beginPath();
-    rCtx.moveTo(x, y);
-    rCtx.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+    rCtx.moveTo(x0, y0);
+    rCtx.lineTo(x0 + Math.cos(ang) * len, y0 + Math.sin(ang) * len);
     rCtx.stroke();
   }
 
-  absMicroBumpTex = new THREE.CanvasTexture(bumpCanvas);
-  absMicroBumpTex.wrapS = THREE.RepeatWrapping;
-  absMicroBumpTex.wrapT = THREE.RepeatWrapping;
-  absMicroBumpTex.repeat.set(2, 2);
+  absNormalTex = heightfieldToNormalTexture(height, size, 1.45, 2);
 
   absRoughnessTex = new THREE.CanvasTexture(roughCanvas);
   absRoughnessTex.wrapS = THREE.RepeatWrapping;
   absRoughnessTex.wrapT = THREE.RepeatWrapping;
   absRoughnessTex.repeat.set(2, 2);
+}
+
+/**
+ * Generates an animated tileable tangent-space Water Wave Normal Map for glossy ocean/lagoon reflections!
+ */
+export function getWaterNormalMap() {
+  if (waterNormalTex) return waterNormalTex;
+  const size = 256;
+  const height = new Float32Array(size * size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const u = (x / size) * Math.PI * 2;
+      const v = (y / size) * Math.PI * 2;
+      const w1 = Math.sin(u * 4 + v * 2) * 0.45;
+      const w2 = Math.cos(u * 3 - v * 5) * 0.35;
+      const w3 = Math.sin(u * 9 + v * 7) * 0.16;
+      const w4 = Math.cos(u * 13 - v * 11) * 0.08;
+      height[y * size + x] = w1 + w2 + w3 + w4;
+    }
+  }
+  waterNormalTex = heightfieldToNormalTexture(height, size, 2.2, 8);
+  return waterNormalTex;
+}
+
+export function setLegoMaterialLayers({ pbr = true, normalMap = true }) {
+  ensureAbsTextures();
+  for (const mat of materialCache.values()) {
+    if (!mat.isMeshPhysicalMaterial) continue;
+    const isTrans = mat.transparent;
+    const isGold = mat.metalness > 0.5;
+    if (pbr) {
+      mat.clearcoat = isTrans ? 1.0 : isGold ? 0.92 : 0.82;
+      mat.roughness = isTrans ? 0.06 : isGold ? 0.16 : 0.28;
+      mat.envMapIntensity = isTrans ? 2.1 : isGold ? 1.55 : 1.35;
+    } else {
+      mat.clearcoat = 0.0;
+      mat.roughness = 0.82;
+      mat.envMapIntensity = 0.15;
+    }
+    if (!isTrans && !isGold) {
+      mat.normalMap = normalMap ? absNormalTex : null;
+      mat.normalScale.set(normalMap ? 0.34 : 0, normalMap ? 0.34 : 0);
+      mat.roughnessMap = pbr ? absRoughnessTex : null;
+    }
+    mat.needsUpdate = true;
+  }
 }
 
 /**
@@ -200,16 +288,16 @@ export function getLegoMaterial(colorKey, extra = {}) {
     const isGold = colorKey === 'gold';
     mat = new THREE.MeshPhysicalMaterial({
       color: hex,
-      roughness: isGold ? 0.16 : 0.3,
+      roughness: isGold ? 0.16 : 0.28,
       metalness: isGold ? 0.78 : 0.02,
       ior: 1.46, // Exact LEGO ABS plastic refractive index
-      reflectivity: 0.65,
-      clearcoat: isGold ? 0.92 : 0.8,
-      clearcoatRoughness: isGold ? 0.1 : 0.13,
+      reflectivity: 0.68,
+      clearcoat: isGold ? 0.92 : 0.82,
+      clearcoatRoughness: isGold ? 0.1 : 0.12,
       roughnessMap: isGold ? null : absRoughnessTex,
-      bumpMap: isGold ? null : absMicroBumpTex,
-      bumpScale: 0.0022,
-      envMapIntensity: isGold ? 1.55 : 1.32,
+      normalMap: isGold ? null : absNormalTex,
+      normalScale: new THREE.Vector2(0.34, 0.34),
+      envMapIntensity: isGold ? 1.55 : 1.35,
       ...extra,
     });
   }
