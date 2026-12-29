@@ -334,29 +334,25 @@ const VoyagersLensShader = {
 
       vec3 rgb = col.rgb;
 
-      // 2. Layer 8: Screen-Space Reflections (SSR) — fast 3-tap vertical screen-space march on glossy/water/lava bands!
+      // 2. Layer 8: Screen-Space Reflections (SSR) — clean smooth glossy specular reflection lobe
       if (uSsrStrength > 0.01) {
-        float waterBlue = clamp((rgb.b - max(rgb.r, rgb.g) * 0.72) * 2.4, 0.0, 1.0);
-        float lavaGlow = clamp((rgb.r - rgb.b * 1.5) * 0.85, 0.0, 1.0);
-        float glossyMask = clamp(waterBlue * 0.95 + lavaGlow * 0.35, 0.0, 1.0);
-
-        if (glossyMask > 0.12) {
-          vec3 reflAcc = vec3(0.0);
-          float reflW = 0.0;
-          float ripple = sin(vUv.y * 85.0 + uTime * 2.8) * 0.0032;
-          for (int s = 1; s <= 3; s++) {
-            float stepY = float(s) * 0.052;
-            vec2 rUv = vec2(clamp(vUv.x + ripple * float(s), 0.002, 0.998), clamp(vUv.y + stepY, 0.002, 0.998));
-            vec3 sampleCol = texture2D(tDiffuse, rUv).rgb;
-            float luma = dot(sampleCol, vec3(0.299, 0.587, 0.114));
-            float w = smoothstep(0.32, 0.9, luma) * (1.1 - float(s) * 0.24);
-            reflAcc += sampleCol * w;
-            reflW += w;
-          }
-          if (reflW > 0.001) {
-            vec3 reflCol = reflAcc / max(reflW, 0.45);
-            rgb = mix(rgb, rgb + reflCol * 0.62, glossyMask * uSsrStrength);
-          }
+        float lumaBase = dot(rgb, vec3(0.299, 0.587, 0.114));
+        // Subtle grazing-angle fresnel reflection across glossy ABS studs, water, and lava
+        float fresnel = clamp(0.18 + (1.0 - smoothstep(0.05, 0.68, vUv.y)) * 0.42, 0.0, 0.65);
+        vec3 reflAcc = vec3(0.0);
+        float reflW = 0.0;
+        for (int s = 1; s <= 3; s++) {
+          float stepY = float(s) * 0.036;
+          vec2 rUv = vec2(vUv.x, clamp(vUv.y + stepY, 0.002, 0.998));
+          vec3 sampleCol = texture2D(tDiffuse, rUv).rgb;
+          float luma = dot(sampleCol, vec3(0.299, 0.587, 0.114));
+          float w = smoothstep(0.45, 0.96, luma) * (1.0 - float(s) * 0.25);
+          reflAcc += sampleCol * w;
+          reflW += w;
+        }
+        if (reflW > 0.001) {
+          vec3 reflCol = reflAcc / max(reflW, 0.85);
+          rgb += reflCol * fresnel * uSsrStrength * (0.28 + lumaBase * 0.22);
         }
       }
 
